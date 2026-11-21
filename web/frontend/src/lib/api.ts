@@ -4,6 +4,23 @@ interface ApiError {
   error: string;
 }
 
+function filenameFromDisposition(
+  disposition: string | null,
+  fallback: string,
+): string {
+  if (!disposition) return fallback;
+  const star = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      /* fall through to the plain filename */
+    }
+  }
+  const plain = disposition.match(/filename\s*=\s*"?([^";]+)"?/i);
+  return plain ? plain[1].trim() : fallback;
+}
+
 async function callCryptoEndpoint(
   endpoint: "encrypt" | "decrypt",
   file: File,
@@ -24,8 +41,7 @@ async function callCryptoEndpoint(
   }
 
   const disposition = response.headers.get("Content-Disposition");
-  const match = disposition?.match(/filename="?([^"]+)"?/);
-  const filename = match ? match[1] : `output-${endpoint}`;
+  const filename = filenameFromDisposition(disposition, `output-${endpoint}`);
 
   const blob = await response.blob();
   return { blob, filename };

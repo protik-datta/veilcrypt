@@ -1,63 +1,50 @@
 const path = require("path");
 const { encryptFile, decryptFile } = require("../services/veilcrypt.service");
-const { removeTempDir } = require("../utils/tempDir");
+const { acquireJobSlot } = require("../utils/jobGate");
+const { HttpError } = require("../utils/httpError");
 
-const sendFileAndCleanup = (res, filePath, downloadName, tempDir) => {
-  res.download(filePath, downloadName, (err) => {
-    if (err) console.error("Error sending file:", err);
-    if (tempDir) removeTempDir(tempDir);
+// The C engine reads at most 1024 bytes of password and rejects NUL bytes,
+// so reject them here instead of letting a long password be silently cut.
+const MAX_PASSWORD_BYTES = 1024;
+
+const validate = (req) => {
+  const file = req.file;
+  const password = req.body?.password;
+
+  if (!file) throw new HttpError(400, "No file uploaded");
+  if (typeof password !== "string" || password.trim().length === 0) {
+    throw new HttpError(400, "Password is required");
+  }
+  if (
+    Buffer.byteLength(password) > MAX_PASSWORD_BYTES ||
+    password.includes("\0")
+  ) {
+    throw new HttpError(
+      400,
+      "Password is too long or contains invalid characters",
+    );
+  }
+  return { file, password };
+};
+
+const run = (operation) => async (req, res) => {
+  const { file, password } = validate(req);
+
+  const release = acquireJobSlot(); // throws 503 when the server is busy
+  let outputPath;
+  try {
+    outputPath = await operation(file.filename, password, req.tempDir);
+  } finally {
+    release();
+  }
+
+  // The temp folder is deleted by tempScope when this response closes.
+  res.download(outputPath, path.basename(outputPath), (err) => {
+    if (err) console.error("Error sending file:", err.message);
   });
 };
 
-const handleEncrypt = async (req, res, next) => {
-  const tempDir = req.tempDir;
-  try {
-    const file = req.file;
-    const { password } = req.body;
-
-    if (!file) {
-      if (tempDir) removeTempDir(tempDir);
-      return res.status(400).json({ error: "No file uploaded" });
-    }
-    if (!password || password.trim().length === 0) {
-      if (tempDir) removeTempDir(tempDir);
-      return res.status(400).json({ error: "Password is required" });
-    }
-
-    const outputPath = await encryptFile(file.filename, password, tempDir);
-    const downloadName = path.basename(outputPath);
-
-    sendFileAndCleanup(res, outputPath, downloadName, tempDir);
-  } catch (err) {
-    console.log("Temp dir preserved for debugging:", tempDir);
-    if (tempDir) removeTempDir(tempDir);
-    next(err);
-  }
+module.exports = {
+  handleEncrypt: run(encryptFile),
+  handleDecrypt: run(decryptFile),
 };
-
-const handleDecrypt = async (req, res, next) => {
-  const tempDir = req.tempDir;
-  try {
-    const file = req.file;
-    const { password } = req.body;
-
-    if (!file) {
-      if (tempDir) removeTempDir(tempDir);
-      return res.status(400).json({ error: "No file uploaded" });
-    }
-    if (!password || password.trim().length === 0) {
-      if (tempDir) removeTempDir(tempDir);
-      return res.status(400).json({ error: "Password is required" });
-    }
-
-    const outputPath = await decryptFile(file.filename, password, tempDir);
-    const downloadName = path.basename(outputPath);
-
-    sendFileAndCleanup(res, outputPath, downloadName, tempDir);
-  } catch (err) {
-    if (tempDir) removeTempDir(tempDir);
-    next(err);
-  }
-};
-
-module.exports = { handleEncrypt, handleDecrypt };

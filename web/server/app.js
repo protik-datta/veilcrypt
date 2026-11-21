@@ -1,51 +1,39 @@
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
+const env = require("./src/config/env.config");
 const cryptoRoutes = require("./src/routes/crypto.routes");
 const { errorHandler } = require("./src/middleware/errorHandler.middleware");
 
 const app = express();
 
-app.set("trust proxy", 1);
+app.disable("x-powered-by");
+// Behind Render's proxy every request would otherwise look like it comes from
+// one IP, and the rate limiter would block everyone together.
+app.set("trust proxy", env.TRUST_PROXY);
 
-// Allowed browser origins. Override on Render with:
-// CORS_ORIGINS=https://www.veilcrypt.me,https://veilcrypt.me,http://localhost:5173
-const DEFAULT_ORIGINS = [
-  "https://www.veilcrypt.me",
-  "https://veilcrypt.me",
-  "http://localhost:5173",
-];
-
-const allowedOrigins = process.env.CORS_ORIGINS
-  ? process.env.CORS_ORIGINS.split(",")
-      .map((o) => o.trim())
-      .filter(Boolean)
-  : DEFAULT_ORIGINS;
-
-console.log("CORS allowed origins:", allowedOrigins);
-
+app.use(helmet());
 app.use(
   cors({
-    origin(origin, callback) {
-      // Allow requests with no Origin header (curl, server-to-server, health checks)
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      // Disallowed origin: no CORS headers, so the browser blocks it
-      return callback(null, false);
-    },
-    credentials: true,
+    origin: process.env.FRONTEND_URL || "http://localhost:5173",
     exposedHeaders: ["Content-Disposition"],
   }),
 );
+app.use(express.json({ limit: "10kb" }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+const apiLimiter = rateLimit({
+  windowMs: env.RATE_LIMIT_WINDOW_MIN * 60 * 1000,
+  limit: env.RATE_LIMIT_MAX,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
 
 app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok" });
 });
-
-app.use("/api", cryptoRoutes);
+app.use("/api", apiLimiter, cryptoRoutes);
 
 app.use(errorHandler);
 

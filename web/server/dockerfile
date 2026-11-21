@@ -11,7 +11,7 @@ COPY veilcrypt-engine/ .
 RUN make
 
 # ---- Stage 2: Node.js backend ----
-FROM node:20-slim
+FROM node:22-slim
 
 # OpenSSL runtime library needed by the compiled binary
 RUN apt-get update && apt-get install -y \
@@ -32,8 +32,15 @@ COPY web/server ./web/server
 
 WORKDIR /app/web/server
 
+ENV NODE_ENV=production
 ENV VEILCRYPT_BINARY_PATH=/app/veilcrypt-engine/build/veilcrypt
 ENV PORT=5005
+# One reverse proxy (Render) sits in front of Node: needed for per-IP rate limiting
+ENV TRUST_PROXY=1
+
+# Run as an unprivileged user; it only needs to write to the uploads folder
+RUN mkdir -p /app/web/server/uploads && chown -R node:node /app/web/server/uploads
+USER node
 
 EXPOSE 5005
 
