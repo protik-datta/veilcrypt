@@ -22,7 +22,7 @@ A local-first, zero-knowledge file encryption engine written in C, using AES-256
 - **Custom `.veil` file format** — a compact binary format storing the salt, IV, auth tag, and the original filename (as metadata) alongside the ciphertext.
 - **Automatic output naming** — encrypting `secret.txt` produces `secret.veil`; decrypting `secret.veil` restores the original filename and extension (`secret.txt`), recovered from the embedded metadata.
 - **Overwrite protection** — prompts for confirmation before overwriting an existing file during encryption or decryption.
-- **Chunked file I/O** — reads and writes files without loading unnecessarily large buffers into memory at once.
+- **Bounded whole-file processing** — the engine buffers input and output in memory and rejects inputs exceeding its supported length before allocation.
 - **No dependencies beyond OpenSSL** — no databases, no network calls, no third-party frameworks.
 
 ## How It Works
@@ -80,23 +80,25 @@ LDLIBS = -lssl -lcrypto -L<path-from-above>/lib
 
 **Encrypt a file:**
 ```bash
-./build/veilcrypt encrypt <input_file> <password>
+./build/veilcrypt encrypt <input_file>                 # hidden terminal prompt
+./build/veilcrypt encrypt <input_file> --password-stdin # exact stdin bytes
 ```
 Produces `<input_file_without_extension>.veil` in the same directory.
 
 **Decrypt a file:**
 ```bash
-./build/veilcrypt decrypt <input_file.veil> <password>
+./build/veilcrypt decrypt <input_file.veil>                 # hidden terminal prompt
+./build/veilcrypt decrypt <input_file.veil> --password-stdin # exact stdin bytes
 ```
 Restores the original file, using the filename embedded in the `.veil` file's metadata.
 
 **Example:**
 ```bash
-./build/veilcrypt encrypt report.pdf "correct horse battery staple"
-# → Encrypted successfully: report.pdf -> report.veil
+./build/veilcrypt encrypt report.pdf
+# → Encrypted successfully
 
-./build/veilcrypt decrypt report.veil "correct horse battery staple"
-# → Decrypted successfully: report.veil -> report.pdf
+./build/veilcrypt decrypt report.veil
+# → Decrypted successfully
 ```
 
 If the output file already exists, you'll be prompted to confirm before it's overwritten.
@@ -180,4 +182,12 @@ This engine has not undergone a professional third-party security audit. Evaluat
 
 ## License
 
-*(Add your chosen license here — e.g. MIT.)*
+MIT; see the repository LICENSE.
+
+### Compatibility and unattended use
+
+New archives retain the VLT1 layout and PBKDF2-HMAC-SHA256 at 200,000 iterations. Existing VLT2 archives remain readable. VLT1 filename metadata is not authenticated or encrypted: readers validate it and restore only a safe basename beside the input archive.
+
+Piped `--password-stdin` accepts exact bytes, including trailing newlines, up to 1,024 bytes; use a producer that does not append an unintended newline. Embedded NUL and oversized stdin passwords are rejected. With a terminal, omitting the password opens a hidden prompt. Without a terminal, omitting it fails immediately. The old positional password remains accepted but is deprecated because shell history and process listings can expose it. CLI status/error messages omit filenames.
+
+Engine tests require Python 3. Run `make test` and `make sanitize` from the engine directory. The sanitizer target rebuilds the binary; rebuild normally before using it in the web server.

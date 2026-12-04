@@ -37,7 +37,7 @@ size_t build_aad(unsigned char *out,
   size_t n = 0;
   size_t flen = strlen(filename);
 
-  memcpy(out + n, MAGIC_BYTES, MAGIC_LEN);
+  memcpy(out + n, MAGIC_BYTES_V2, MAGIC_LEN);
   n += MAGIC_LEN;
   memcpy(out + n, salt, SALT_LEN);
   n += SALT_LEN;
@@ -64,7 +64,7 @@ int write_vlt_file(
     return -1;
   }
 
-  char tmp_path[1100];
+  char tmp_path[PATH_MAX + 16];
   FILE *fp = secure_tmp_open(filepath, tmp_path, sizeof(tmp_path));
   if (fp == NULL)
     return -1;
@@ -130,9 +130,9 @@ int read_vlt_file(
       fread(len_bytes, 1, 2, fp) != 2)
     goto bad_read;
 
-  if (memcmp(header.magic, MAGIC_BYTES, MAGIC_LEN) == 0)
+  if (memcmp(header.magic, MAGIC_BYTES_V2, MAGIC_LEN) == 0)
     *version = 2;
-  else if (memcmp(header.magic, MAGIC_BYTES_V1, MAGIC_LEN) == 0)
+  else if (memcmp(header.magic, MAGIC_BYTES, MAGIC_LEN) == 0)
     *version = 1;
   else
   {
@@ -142,7 +142,7 @@ int read_vlt_file(
 
   size_t fname_len = (size_t)len_bytes[0] | ((size_t)len_bytes[1] << 8);
   long remaining = total_size - (long)HEADER_SIZE - 2;
-  if (fname_len == 0 || fname_len > MAX_FILENAME_LEN || remaining < (long)fname_len)
+  if (fname_len == 0 || (*version == 2 && fname_len > MAX_FILENAME_LEN) || remaining < (long)fname_len)
   {
     fprintf(stderr, "read_vlt_file: invalid file format (bad filename length)\n");
     goto fail;
@@ -157,6 +157,16 @@ int read_vlt_file(
   {
     fprintf(stderr, "read_vlt_file: invalid file format (bad filename)\n");
     goto fail;
+  }
+
+  for (size_t i = 0; i < fname_len; i++)
+  {
+    unsigned char c = (unsigned char)fname_buf[i];
+    if (c < 0x20 || c == 0x7f)
+    {
+      fprintf(stderr, "read_vlt_file: invalid file format (unsafe filename)\n");
+      goto fail;
+    }
   }
 
   // Old VLT1 files stored whatever path was typed on the command line; keep only the name.

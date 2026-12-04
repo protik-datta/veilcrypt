@@ -3,9 +3,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
-#include <unistd.h>
-
-#define CHUNK_SIZE 4096
+#include <limits.h>
 
 unsigned char *read_file_to_buffer(const char *filepath, size_t *out_size)
 {
@@ -32,7 +30,13 @@ unsigned char *read_file_to_buffer(const char *filepath, size_t *out_size)
   }
   rewind(fp);
 
-  unsigned char *buffer = malloc((size_t)size);
+  if (size > INT_MAX)
+  {
+    fprintf(stderr, "read_file_to_buffer: file too large\n");
+    fclose(fp);
+    return NULL;
+  }
+  unsigned char *buffer = malloc(size > 0 ? (size_t)size : 1);
   if (buffer == NULL)
   {
     fprintf(stderr, "read_file_to_buffer: malloc failed\n");
@@ -113,7 +117,7 @@ int secure_tmp_commit(FILE *fp, const char *tmp_path, const char *final_path)
 
 int write_buffer_to_file(const char *filepath, const unsigned char *data, size_t size)
 {
-  char tmp_path[1100];
+  char tmp_path[PATH_MAX + 16];
   FILE *fp = secure_tmp_open(filepath, tmp_path, sizeof(tmp_path));
   if (fp == NULL)
     return -1;
@@ -126,50 +130,4 @@ int write_buffer_to_file(const char *filepath, const unsigned char *data, size_t
   }
 
   return secure_tmp_commit(fp, tmp_path, filepath);
-}
-
-int copy_file_chunked(const char *src_path, const char *dest_path)
-{
-  FILE *src = fopen(src_path, "rb");
-  if (src == NULL)
-  {
-    perror("copy_file_chunked: fopen (src) failed");
-    return -1;
-  }
-
-  FILE *dest = fopen(dest_path, "wb");
-  if (dest == NULL)
-  {
-    perror("copy_file_chunked: fopen (dest) failed");
-    fclose(src);
-    return -1;
-  }
-
-  unsigned char buffer[CHUNK_SIZE];
-  size_t bytes_read;
-
-  while ((bytes_read = fread(buffer, 1, CHUNK_SIZE, src)) > 0)
-  {
-    size_t bytes_written = fwrite(buffer, 1, bytes_read, dest);
-    if (bytes_written != bytes_read)
-    {
-      fprintf(stderr, "copy_file_chunked: short write\n");
-      fclose(src);
-      fclose(dest);
-      return -1;
-    }
-  }
-
-  // Check if the loop stopped due to an error, not just EOF
-  if (ferror(src))
-  {
-    perror("copy_file_chunked: read error");
-    fclose(src);
-    fclose(dest);
-    return -1;
-  }
-
-  fclose(src);
-  fclose(dest);
-  return 0;
 }

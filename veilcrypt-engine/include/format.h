@@ -6,8 +6,8 @@
 #include "keyderive.h"
 #include "crypto.h"
 
-#define MAGIC_BYTES "VLT2"    // written by this version
-#define MAGIC_BYTES_V1 "VLT1" // legacy: readable, but filename was not authenticated
+#define MAGIC_BYTES "VLT1" // Preserve the original wire format when writing.
+#define MAGIC_BYTES_V2 "VLT2" // Read compatibility with previously generated archives.
 #define MAGIC_LEN 4
 #define VEIL_EXTENSION ".veil"
 #define MAX_FILENAME_LEN 255
