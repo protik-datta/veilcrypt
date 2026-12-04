@@ -1,21 +1,21 @@
-const fs = require("fs");
+const fs = require("fs/promises");
 const app = require("./app");
 const env = require("./src/config/env.config");
 const { sweepStaleTempDirs } = require("./src/utils/tempDir");
 
-if (!fs.existsSync(env.UPLOAD_ROOT)) {
-  fs.mkdirSync(env.UPLOAD_ROOT, { recursive: true });
-}
-
-// Nothing is in flight at startup, so remove every leftover request folder.
-const removedAtBoot = sweepStaleTempDirs(0);
-if (removedAtBoot > 0)
-  console.log(`Removed ${removedAtBoot} stale temp folder(s)`);
-
-// Safety net: delete anything older than an hour (cleanup normally happens per request).
-setInterval(() => sweepStaleTempDirs(60 * 60 * 1000), 10 * 60 * 1000).unref();
-
-app.listen(env.PORT, () => {
-  console.log(`Server is running on port ${env.PORT}`);
-  console.log(`Using C engine binary at: ${env.VEILCRYPT_BINARY_PATH}`);
+(async () => {
+  await fs.mkdir(env.UPLOAD_ROOT, { recursive: true, mode: 0o700 });
+  await fs.chmod(env.UPLOAD_ROOT, 0o700);
+  await sweepStaleTempDirs(0);
+  let sweeping = false;
+  setInterval(async () => {
+    if (sweeping) return;
+    sweeping = true;
+    try { await sweepStaleTempDirs(10 * 60 * 1000); }
+    finally { sweeping = false; }
+  }, 60 * 1000).unref();
+  app.listen(env.PORT, () => console.log("SERVER_READY"));
+})().catch(() => {
+  console.error("SERVER_START_FAILED");
+  process.exitCode = 1;
 });

@@ -1,6 +1,5 @@
 const path = require("path");
 const { encryptFile, decryptFile } = require("../services/veilcrypt.service");
-const { acquireJobSlot } = require("../utils/jobGate");
 const { HttpError } = require("../utils/httpError");
 
 // The C engine reads at most 1024 bytes of password and rejects NUL bytes,
@@ -30,17 +29,14 @@ const validate = (req) => {
 const run = (operation) => async (req, res) => {
   const { file, password } = validate(req);
 
-  const release = acquireJobSlot(); // throws 503 when the server is busy
-  let outputPath;
-  try {
-    outputPath = await operation(file.filename, password, req.tempDir);
-  } finally {
-    release();
-  }
-
-  // The temp folder is deleted by tempScope when this response closes.
+  delete req.body.password;
+  const outputPath = await operation(file.filename, password, req.tempDir, req.job);
+  if (res.destroyed || req.job.signal.aborted) return;
+  res.set("Cache-Control", "private, no-store");
   res.download(outputPath, path.basename(outputPath), (err) => {
-    if (err) console.error("Error sending file:", err.message);
+    if (!err || res.destroyed) return;
+    if (res.headersSent) return res.destroy();
+    res.status(500).json({ error: "Could not send processed file" });
   });
 };
 

@@ -1,22 +1,26 @@
 const path = require("path");
 const dotenv = require("dotenv");
 
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+dotenv.config({ path: path.resolve(__dirname, "../../.env"), quiet: true });
 
-const env = {
-  PORT: process.env.PORT || 5000,
-  VEILCRYPT_BINARY_PATH:
-    process.env.VEILCRYPT_BINARY_PATH ||
-    path.resolve(__dirname, "../../../veilcrypt-engine/build/veilcrypt"),
-  UPLOAD_ROOT:
-    process.env.UPLOAD_ROOT || path.resolve(__dirname, "../../uploads"),
-  MAX_FILE_SIZE_MB: Number(process.env.MAX_FILE_SIZE_MB || 100),
-
-  // Abuse protection
-  RATE_LIMIT_MAX: Number(process.env.RATE_LIMIT_MAX || 40), // requests per window, per IP
-  RATE_LIMIT_WINDOW_MIN: Number(process.env.RATE_LIMIT_WINDOW_MIN || 15),
-  MAX_CONCURRENT_JOBS: Number(process.env.MAX_CONCURRENT_JOBS || 2),
-  TRUST_PROXY: Number(process.env.TRUST_PROXY || 0),
+const integer = (name, fallback, min, max) => {
+  const value = Number(process.env[name] ?? fallback);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new Error(`Invalid configuration: ${name}`);
+  }
+  return value;
 };
 
-module.exports = env;
+module.exports = {
+  PORT: integer("PORT", 5005, 0, 65535),
+  VEILCRYPT_BINARY_PATH: path.resolve(
+    process.env.VEILCRYPT_BINARY_PATH ||
+      path.resolve(__dirname, "../../../../veilcrypt-engine/build/veilcrypt"),
+  ),
+  UPLOAD_ROOT: path.resolve(process.env.UPLOAD_ROOT || path.resolve(__dirname, "../../uploads")),
+  MAX_FILE_SIZE_MB: integer("MAX_FILE_SIZE_MB", 100, 1, 1024),
+  RATE_LIMIT_MAX: integer("RATE_LIMIT_MAX", 40, 1, 100000),
+  RATE_LIMIT_WINDOW_MIN: integer("RATE_LIMIT_WINDOW_MIN", 15, 1, 1440),
+  MAX_CONCURRENT_JOBS: integer("MAX_CONCURRENT_JOBS", 2, 1, 32),
+  TRUST_PROXY: integer("TRUST_PROXY", 0, 0, 10),
+};
