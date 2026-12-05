@@ -17,7 +17,9 @@ module.exports = {
     process.env.VEILCRYPT_BINARY_PATH ||
       path.resolve(__dirname, "../../../../veilcrypt-engine/build/veilcrypt"),
   ),
-  UPLOAD_ROOT: path.resolve(process.env.UPLOAD_ROOT || path.resolve(__dirname, "../../uploads")),
+  UPLOAD_ROOT: path.resolve(
+    process.env.UPLOAD_ROOT || path.resolve(__dirname, "../../uploads"),
+  ),
   MAX_FILE_SIZE_MB: integer("MAX_FILE_SIZE_MB", 100, 1, 1024),
   RATE_LIMIT_MAX: integer("RATE_LIMIT_MAX", 40, 1, 100000),
   RATE_LIMIT_WINDOW_MIN: integer("RATE_LIMIT_WINDOW_MIN", 15, 1, 1440),

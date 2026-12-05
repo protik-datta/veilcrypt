@@ -3,7 +3,8 @@ const path = require("path");
 const crypto = require("crypto");
 const env = require("../config/env.config");
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const activeDirs = new Set();
 
 const createTempDir = async () => {
@@ -16,7 +17,12 @@ const createTempDir = async () => {
 const removeTempDir = async (dirPath) => {
   if (!dirPath) return;
   try {
-    await fs.rm(dirPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+    await fs.rm(dirPath, {
+      recursive: true,
+      force: true,
+      maxRetries: 3,
+      retryDelay: 50,
+    });
   } catch {
     console.error("TEMP_CLEANUP_FAILED");
   } finally {

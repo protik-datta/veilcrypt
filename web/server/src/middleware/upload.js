@@ -64,8 +64,10 @@ const tempScope = async (req, res, next) => {
 };
 
 const safeUploadName = (original) => {
-  let name = path.basename(String(original || "").replace(/\\/g, "/"))
-    .replace(/[\x00-\x1f\x7f]/g, "_").trim();
+  let name = path
+    .basename(String(original || "").replace(/\\/g, "/"))
+    .replace(/[\x00-\x1f\x7f]/g, "_")
+    .trim();
   if (!name || name === "." || name === "..") name = "file";
   const ext = path.extname(name).slice(0, 20);
   let base = path.basename(name, ext);
@@ -79,37 +81,58 @@ const safeUploadName = (original) => {
 const storage = (kind) => ({
   _handleFile(req, file, cb) {
     const release = req.job.hold();
-    const filename = kind === "decrypt" ? `${crypto.randomUUID()}.veil` : safeUploadName(file.originalname);
+    const filename =
+      kind === "decrypt"
+        ? `${crypto.randomUUID()}.veil`
+        : safeUploadName(file.originalname);
     const destination = req.tempDir;
     const filePath = path.join(destination, filename);
     const output = fs.createWriteStream(filePath, { flags: "wx", mode: 0o600 });
-    pipeline(file.stream, output, { signal: req.job.signal }).then(
-      () => cb(null, { destination, filename, path: filePath, size: output.bytesWritten }),
-      () => cb(new HttpError(400, "Invalid upload")),
-    ).finally(release);
+    pipeline(file.stream, output, { signal: req.job.signal })
+      .then(
+        () =>
+          cb(null, {
+            destination,
+            filename,
+            path: filePath,
+            size: output.bytesWritten,
+          }),
+        () => cb(new HttpError(400, "Invalid upload")),
+      )
+      .finally(release);
   },
   _removeFile(_req, file, cb) {
     fs.rm(file.path, { force: true }, cb);
   },
 });
 
-const makeUpload = (kind) => multer({
-  defParamCharset: "utf8",
-  storage: storage(kind),
-  fileFilter: (_req, file, cb) => {
-    const isVeil = path.extname(file.originalname || "").toLowerCase() === ".veil";
-    if (kind === "decrypt" && !isVeil) return cb(new HttpError(400, "Please upload a .veil file"));
-    if (kind === "encrypt" && isVeil) return cb(new HttpError(400, "This file is already a .veil file"));
-    cb(null, true);
-  },
-  limits: {
-    // VLT1's two-byte length permits historical path metadata up to 65535 bytes.
-    fileSize: env.MAX_FILE_SIZE_MB * 1024 * 1024 + (kind === "decrypt" ? 48 + 2 + 65535 : 0),
-    files: 1,
-    fields: 2,
-    fieldSize: 4096,
-    parts: 4,
-  },
-}).single("file");
+const makeUpload = (kind) =>
+  multer({
+    defParamCharset: "utf8",
+    storage: storage(kind),
+    fileFilter: (_req, file, cb) => {
+      const isVeil =
+        path.extname(file.originalname || "").toLowerCase() === ".veil";
+      if (kind === "decrypt" && !isVeil)
+        return cb(new HttpError(400, "Please upload a .veil file"));
+      if (kind === "encrypt" && isVeil)
+        return cb(new HttpError(400, "This file is already a .veil file"));
+      cb(null, true);
+    },
+    limits: {
+      // VLT1's two-byte length permits historical path metadata up to 65535 bytes.
+      fileSize:
+        env.MAX_FILE_SIZE_MB * 1024 * 1024 +
+        (kind === "decrypt" ? 48 + 2 + 65535 : 0),
+      files: 1,
+      fields: 2,
+      fieldSize: 4096,
+      parts: 4,
+    },
+  }).single("file");
 
-module.exports = { tempScope, uploadForEncrypt: makeUpload("encrypt"), uploadForDecrypt: makeUpload("decrypt") };
+module.exports = {
+  tempScope,
+  uploadForEncrypt: makeUpload("encrypt"),
+  uploadForDecrypt: makeUpload("decrypt"),
+};

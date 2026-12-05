@@ -23,7 +23,9 @@ export default function Decrypt() {
   useEffect(() => () => activeRequest.current?.abort(), []);
   useEffect(() => {
     const url = result?.downloadUrl;
-    return () => { if (url) URL.revokeObjectURL(url); };
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
   }, [result]);
 
   const handleSubmit = async () => {
@@ -34,14 +36,19 @@ export default function Decrypt() {
     setError(null);
     try {
       trackEvent("decrypt_file_attempt");
-      const { blob, filename } = await decryptFile(file, password, request.signal);
+      const { blob, filename } = await decryptFile(
+        file,
+        password,
+        request.signal,
+      );
       if (request.signal.aborted) return;
       const downloadUrl = URL.createObjectURL(blob);
       setResult({ fileName: filename, downloadUrl });
       trackEvent("decrypt_file_success");
     } catch (err) {
       trackEvent("decrypt_file_failure");
-      if (!request.signal.aborted) setError(err instanceof Error ? err.message : "Decryption failed.");
+      if (!request.signal.aborted)
+        setError(err instanceof Error ? err.message : "Decryption failed.");
     } finally {
       if (!request.signal.aborted) setIsProcessing(false);
       if (activeRequest.current === request) activeRequest.current = null;
@@ -68,8 +75,8 @@ export default function Decrypt() {
           Decrypt a File
         </h1>
         <p className="text-sm text-muted-foreground">
-          Your file and password are sent to the server for decryption.
-          Use the CLI to process files on your own machine.
+          Your file and password are sent to the server for decryption. Use the
+          CLI to process files on your own machine.
         </p>
       </div>
 

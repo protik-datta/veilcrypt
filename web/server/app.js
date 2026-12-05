@@ -20,7 +20,8 @@ const DEFAULT_ORIGINS = [
 
 const configuredOrigins = process.env.CORS_ORIGINS ?? process.env.FRONTEND_URL;
 const allowedOrigins = configuredOrigins
-  ? configuredOrigins.split(",")
+  ? configuredOrigins
+      .split(",")
       .map((o) => o.trim())
       .filter(Boolean)
   : DEFAULT_ORIGINS;
@@ -52,10 +53,15 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many requests, please try again later" },
 });
-app.use("/api", (_req, res, next) => {
-  res.set("Cache-Control", "private, no-store");
-  next();
-}, apiLimiter, cryptoRoutes);
+app.use(
+  "/api",
+  (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  },
+  apiLimiter,
+  cryptoRoutes,
+);
 
 app.use(errorHandler);
 

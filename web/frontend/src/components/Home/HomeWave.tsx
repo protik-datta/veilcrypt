@@ -46,5 +46,4 @@ const HomeWave = () => (
   </svg>
 );
 
-
 export default HomeWave;

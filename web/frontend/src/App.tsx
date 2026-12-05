@@ -6,7 +6,7 @@ import Footer from "./components/common/Footer";
 import Encrypt from "./pages/Encrypt";
 import Decrypt from "./pages/Decrypt";
 import Keys from "./pages/Keys";
-import Docs from './pages/Docs';
+import Docs from "./pages/Docs";
 
 const App = () => {
   return (

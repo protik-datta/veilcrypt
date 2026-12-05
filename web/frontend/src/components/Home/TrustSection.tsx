@@ -15,9 +15,9 @@ export default function TrustSection() {
             <span className="gradient-text dm-serif">design</span>
           </h2>
           <p className="text-sm text-muted-foreground leading-relaxed max-w-lg">
-            The web app requires trusting the server with your file and password.
-            Use the standalone CLI for local processing. The project has not
-            undergone an independent security audit.
+            The web app requires trusting the server with your file and
+            password. Use the standalone CLI for local processing. The project
+            has not undergone an independent security audit.
           </p>
         </div>
 

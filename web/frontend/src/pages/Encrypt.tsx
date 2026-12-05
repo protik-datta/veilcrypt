@@ -23,7 +23,9 @@ export default function Encrypt() {
   useEffect(() => () => activeRequest.current?.abort(), []);
   useEffect(() => {
     const url = result?.downloadUrl;
-    return () => { if (url) URL.revokeObjectURL(url); };
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
   }, [result]);
 
   const handleSubmit = async () => {
@@ -34,14 +36,19 @@ export default function Encrypt() {
     setError(null);
     try {
       trackEvent("encrypt_file_attempt");
-      const { blob, filename } = await encryptFile(file, password, request.signal);
+      const { blob, filename } = await encryptFile(
+        file,
+        password,
+        request.signal,
+      );
       if (request.signal.aborted) return;
       const downloadUrl = URL.createObjectURL(blob);
       setResult({ fileName: filename, downloadUrl });
       trackEvent("encrypt_file_success");
     } catch (err) {
       trackEvent("encrypt_file_failure");
-      if (!request.signal.aborted) setError(err instanceof Error ? err.message : "Encryption failed.");
+      if (!request.signal.aborted)
+        setError(err instanceof Error ? err.message : "Encryption failed.");
     } finally {
       if (!request.signal.aborted) setIsProcessing(false);
       if (activeRequest.current === request) activeRequest.current = null;

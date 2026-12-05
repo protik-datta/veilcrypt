@@ -6,14 +6,22 @@ const { HttpError } = require("../utils/httpError");
 
 // Only these fixed messages cross the process boundary. Never retain raw errors.
 const engineFailure = (stderr) => {
-  if (stderr.includes("file too large")) return new HttpError(413, "File is too large to process");
-  if (stderr.includes("invalid file format") || stderr.includes("could not read or parse")) {
+  if (stderr.includes("file too large"))
+    return new HttpError(413, "File is too large to process");
+  if (
+    stderr.includes("invalid file format") ||
+    stderr.includes("could not read or parse")
+  ) {
     return new HttpError(400, "Not a valid .veil file");
   }
-  if (stderr.includes("authentication failed") || stderr.includes("decryption failed")) {
+  if (
+    stderr.includes("authentication failed") ||
+    stderr.includes("decryption failed")
+  ) {
     return new HttpError(401, "Wrong password or corrupted file");
   }
-  if (stderr.includes("input file name is not valid")) return new HttpError(400, "That file name is not supported");
+  if (stderr.includes("input file name is not valid"))
+    return new HttpError(400, "That file name is not supported");
   return new HttpError(500, "Something went wrong during processing");
 };
 
@@ -23,9 +31,19 @@ const run = (operation) => async (inputFilename, password, cwd, job) => {
   await new Promise((resolve, reject) => {
     let child;
     try {
-      child = execFile(env.VEILCRYPT_BINARY_PATH, [operation, inputFilename, "--password-stdin"],
-        { cwd, timeout: 30000, killSignal: "SIGKILL", maxBuffer: 8192, signal: job.signal },
-        (error, _stdout, stderr) => error ? reject(engineFailure(stderr || "")) : resolve());
+      child = execFile(
+        env.VEILCRYPT_BINARY_PATH,
+        [operation, inputFilename, "--password-stdin"],
+        {
+          cwd,
+          timeout: 30000,
+          killSignal: "SIGKILL",
+          maxBuffer: 8192,
+          signal: job.signal,
+        },
+        (error, _stdout, stderr) =>
+          error ? reject(engineFailure(stderr || "")) : resolve(),
+      );
     } catch {
       release();
       reject(new HttpError(500, "Something went wrong during processing"));
@@ -38,11 +56,15 @@ const run = (operation) => async (inputFilename, password, cwd, job) => {
     child.stdin.end(bytes, () => bytes.fill(0));
   });
   if (job.signal.aborted) throw new HttpError(400, "Request cancelled");
-  const outputs = (await fs.readdir(cwd)).filter((name) => name !== inputFilename);
-  if (outputs.length !== 1) throw new HttpError(500, "Could not retrieve processed file");
+  const outputs = (await fs.readdir(cwd)).filter(
+    (name) => name !== inputFilename,
+  );
+  if (outputs.length !== 1)
+    throw new HttpError(500, "Could not retrieve processed file");
   const output = path.join(cwd, outputs[0]);
   const stat = await fs.lstat(output);
-  if (!stat.isFile() || stat.isSymbolicLink()) throw new HttpError(500, "Could not retrieve processed file");
+  if (!stat.isFile() || stat.isSymbolicLink())
+    throw new HttpError(500, "Could not retrieve processed file");
   return output;
 };
 

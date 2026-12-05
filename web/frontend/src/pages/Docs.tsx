@@ -116,7 +116,8 @@ npm run dev`}
         Found a bug or have a feature request? Open an issue on GitHub with
         steps to reproduce, what you expected to happen, and what actually
         happened. Security-related issues should be reported privately rather
-        than as a public issue. A private reporting destination has not yet been published; do not post vulnerability details publicly.
+        than as a public issue. A private reporting destination has not yet been
+        published; do not post vulnerability details publicly.
       </p>
     ),
   },

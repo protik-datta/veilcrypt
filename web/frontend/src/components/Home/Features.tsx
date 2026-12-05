@@ -16,7 +16,8 @@ export default function Features() {
           </h2>
           <p className="text-muted-foreground max-w-lg mx-auto">
             A native C engine handles encryption. The web app uploads your file
-            and password to the server and temporarily stores files during processing.
+            and password to the server and temporarily stores files during
+            processing.
           </p>
         </div>
 
