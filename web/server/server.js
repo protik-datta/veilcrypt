@@ -20,6 +20,5 @@ const { sweepStaleTempDirs } = require("./src/utils/tempDir");
   app.listen(env.PORT, () => console.log("SERVER_READY"));
 })().catch((err) => {
   console.error("SERVER_START_FAILED", err.code, err.syscall, err.path, err.message);
-  console.error("UPLOAD ROOT = ", env.UPLOAD_ROOT);
   process.exitCode = 1;
 });
