@@ -27,11 +27,14 @@ test("local API security and lifecycle regressions", { timeout: 30000 }, async (
   process.env.VEILCRYPT_BINARY_PATH = path.resolve(__dirname, "../../../veilcrypt-engine/build/veilcrypt");
   const password = crypto.randomBytes(24).toString("hex") + "\r\n";
   let activeChildren = 0;
+  let engineFixture = null;
   let unsafeArgs = false;
   const execFile = cp.execFile;
   cp.execFile = (...args) => {
     unsafeArgs ||= args[1].some((arg) => arg.includes(password)) || args[1][2] !== "--password-stdin";
-    const child = execFile(...args);
+    const child = engineFixture
+      ? execFile(process.execPath, ["-e", engineFixture], args[2], args[3])
+      : execFile(...args);
     activeChildren++;
     child.once("close", () => activeChildren--);
     return child;
@@ -80,6 +83,16 @@ test("local API security and lifecycle regressions", { timeout: 30000 }, async (
       const tampered = Buffer.from(archive);
       tampered[tampered.length - 1] ^= 1;
       assert.equal((await send("decrypt", tampered, "fixture.veil")).response.status, 401);
+    });
+    await t.test("dotfiles round-trip as private downloads", async () => {
+      const data = Buffer.from("synthetic dotfile contents");
+      const encrypted = await send("encrypt", data, ".env");
+      assert.equal(encrypted.response.status, 200);
+      const decrypted = await send("decrypt", encrypted.bytes, "fixture.veil");
+      assert.equal(decrypted.response.status, 200);
+      assert.ok(decrypted.bytes.equals(data));
+      assert.match(decrypted.response.headers.get("content-disposition"), /filename=(?:"\.env"|\.env)(?:;|$)/);
+      assert.ok(decrypted.response.headers.get("cache-control").includes("no-store"));
     });
     await t.test("upload size boundaries round-trip and oversize returns 413", async () => {
       const encrypted = await send("encrypt", Buffer.alloc(1024 * 1024 - 1), "fixture.txt");
@@ -147,6 +160,83 @@ test("local API security and lifecycle regressions", { timeout: 30000 }, async (
       controller.abort();
       await request;
       await empty();
+    });
+    await t.test("absolute deadline stops trickling uploads and releases admission", async () => {
+      const original = env.JOB_TIMEOUT_MS;
+      env.JOB_TIMEOUT_MS = 200;
+      const request = http.request(`${base}/api/encrypt`, {
+        method: "POST", headers: { "Content-Type": "multipart/form-data; boundary=fixture" },
+      });
+      request.on("error", () => {});
+      request.write('--fixture\r\nContent-Disposition: form-data; name="file"; filename="fixture.txt"\r\n\r\n');
+      const trickle = setInterval(() => request.write(Buffer.alloc(16)), 20);
+      try {
+        await until(async () => (await fs.readdir(root)).length === 1);
+        await until(() => request.destroyed);
+        await empty();
+      } finally {
+        clearInterval(trickle);
+        request.destroy();
+        env.JOB_TIMEOUT_MS = original;
+        await empty();
+      }
+      assert.equal((await send("encrypt", Buffer.alloc(16), "fixture.txt")).response.status, 200);
+    });
+    await t.test("absolute deadline kills a running engine before cleanup", async () => {
+      const original = env.JOB_TIMEOUT_MS;
+      env.JOB_TIMEOUT_MS = 200;
+      engineFixture = "process.stdin.resume(); setInterval(() => {}, 1000)";
+      const body = new FormData();
+      body.append("file", new Blob(["synthetic"]), "fixture.txt");
+      body.append("password", password);
+      const controller = new AbortController();
+      const pending = fetch(`${base}/api/encrypt`, { method: "POST", body, signal: controller.signal }).catch(() => null);
+      try {
+        await until(() => activeChildren === 1);
+        await empty();
+        assert.equal(await pending, null);
+      } finally {
+        controller.abort();
+        await pending;
+        env.JOB_TIMEOUT_MS = original;
+        engineFixture = null;
+        await empty();
+      }
+      assert.equal((await send("encrypt", Buffer.alloc(16), "fixture.txt")).response.status, 200);
+    });
+    await t.test("absolute deadline releases a download that the client stops reading", async () => {
+      const original = env.JOB_TIMEOUT_MS;
+      env.JOB_TIMEOUT_MS = 500;
+      // Exceed the socket buffers so the response cannot finish without a reader.
+      engineFixture = "require('fs').writeFileSync('result.veil', Buffer.alloc(16 * 1024 * 1024))";
+      const request = http.request(`${base}/api/encrypt`, {
+        method: "POST", headers: { "Content-Type": "multipart/form-data; boundary=fixture" },
+      });
+      request.on("error", () => {});
+      let response;
+      try {
+        const headers = new Promise((resolve, reject) => {
+          request.once("response", resolve);
+          request.once("error", reject);
+        });
+        request.end('--fixture\r\nContent-Disposition: form-data; name="file"; filename="fixture.txt"\r\n\r\nsynthetic\r\n' +
+          '--fixture\r\nContent-Disposition: form-data; name="password"\r\n\r\ntest-only\r\n--fixture--\r\n');
+        response = await headers;
+        response.on("error", () => {});
+        response.pause();
+        assert.equal(response.statusCode, 200);
+        const busy = await fetch(`${base}/api/encrypt`, { method: "POST" });
+        await busy.arrayBuffer();
+        assert.equal(busy.status, 503);
+        await empty();
+      } finally {
+        response?.destroy();
+        request.destroy();
+        env.JOB_TIMEOUT_MS = original;
+        engineFixture = null;
+        await empty();
+      }
+      assert.equal((await send("encrypt", Buffer.alloc(16), "fixture.txt")).response.status, 200);
     });
     await t.test("missing executable produces a safe 500", async () => {
       const original = env.VEILCRYPT_BINARY_PATH;

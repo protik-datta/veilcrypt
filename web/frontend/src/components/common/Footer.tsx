@@ -24,7 +24,7 @@ export default function Footer() {
             </div>
             <p className="text-sm text-muted-foreground mb-6 w-5/6">
               Seal your files with AES-256 encryption, powered by a native C
-              engine. No server storage, no exposure.
+              engine. Available through the web app or a local CLI.
             </p>
             <div className="flex items-center gap-4">
               <a

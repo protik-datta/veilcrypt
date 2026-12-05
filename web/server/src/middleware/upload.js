@@ -28,10 +28,19 @@ const tempScope = async (req, res, next) => {
     releaseSlot();
   };
   const close = () => {
+    clearTimeout(deadline);
     closed = true;
     abort.abort();
     void clean();
   };
+  // An absolute deadline covers upload, child processing, and slow downloads.
+  // Socket inactivity timeouts alone can be kept alive by trickling bytes.
+  const deadline = setTimeout(() => {
+    close();
+    res.destroy();
+    req.destroy();
+  }, env.JOB_TIMEOUT_MS);
+  deadline.unref();
   req.job = {
     signal: abort.signal,
     hold() {

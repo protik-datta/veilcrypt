@@ -17,7 +17,7 @@ const sections = [
 ├── veilcrypt-engine/   # C — encryption core (AES-256-GCM, PBKDF2)
 ├── web/
 │   ├── server/         # Node.js/Express backend
-│   └── client/         # React/Vite frontend
+│   └── frontend/         # React/Vite frontend
 └── README.md`}
       </pre>
     ),
@@ -42,7 +42,7 @@ make`}
           </p>
           <pre className="bg-muted/40 border border-border rounded-xl p-4 text-xs text-muted-foreground overflow-x-auto">
             {`cd web/server
-npm install
+npm ci
 cp .env.example .env   # set VEILCRYPT_BINARY_PATH
 npm run dev`}
           </pre>
@@ -52,8 +52,8 @@ npm run dev`}
             3. Run the frontend
           </p>
           <pre className="bg-muted/40 border border-border rounded-xl p-4 text-xs text-muted-foreground overflow-x-auto">
-            {`cd web/client
-npm install
+            {`cd web/frontend
+npm ci
 npm run dev`}
           </pre>
         </div>
@@ -116,7 +116,7 @@ npm run dev`}
         Found a bug or have a feature request? Open an issue on GitHub with
         steps to reproduce, what you expected to happen, and what actually
         happened. Security-related issues should be reported privately rather
-        than as a public issue — see the repository for contact details.
+        than as a public issue. A private reporting destination has not yet been published; do not post vulnerability details publicly.
       </p>
     ),
   },

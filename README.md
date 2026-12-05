@@ -1,13 +1,13 @@
 # Veilcrypt
 
-A local-first, zero-knowledge file encryption tool. Files are encrypted using a native C engine (AES-256-GCM via OpenSSL) — nothing is stored, no accounts, no tracking of what you encrypt.
+A file encryption tool powered by a native C engine (AES-256-GCM via OpenSSL). The standalone CLI runs locally. The web app sends your file and password to the backend for processing, so using it requires trusting the server operator.
 
 ```
 veilcrypt/
 ├── veilcrypt-engine/       # C — the encryption core
 ├── web/
 │   ├── server/             # Node.js/Express backend
-│   └── client/             # React/Vite/TypeScript frontend
+│   └── frontend/             # React/Vite/TypeScript frontend
 └── README.md                # this file
 ```
 
@@ -34,12 +34,12 @@ veilcrypt/
 ```
 
 1. The user uploads a file and a password from the browser.
-2. The Express backend saves the upload into a fresh, per-request temporary directory (a random UUID folder), then invokes the compiled `veilcrypt` C binary with `child_process.execFile()`. The password is passed as a real argument, never through a shell, so special characters in a password can't cause shell injection.
-3. Using a brand-new temp directory per request means the output file can never already exist, which avoids the CLI's interactive overwrite prompt — something that would otherwise hang a server request indefinitely.
+2. The Express backend saves the upload into a fresh, per-request temporary directory (a random UUID folder), then invokes the compiled `veilcrypt` C binary with `child_process.execFile()`. The password is sent through the child process stdin, never in process arguments or a shell command.
+3. Admission is bounded before upload. Every request receives a private temporary directory, and unattended CLI operations fail instead of prompting to overwrite an existing file.
 4. The C engine derives a key from the password (PBKDF2-HMAC-SHA256), encrypts or decrypts the file (AES-256-GCM), and writes the result into that same temp directory.
-5. The backend parses the CLI's stdout to find the output filename, streams that file back to the browser as a download, and deletes the temporary directory.
+5. The backend identifies the single output file inside the request directory, streams that file back to the browser as a download, and deletes the temporary directory.
 
-No file, password, or derived key is ever persisted beyond the lifetime of a single request, and nothing is sent to any third-party service.
+The backend temporarily writes uploads and results to private filesystem directories and attempts cleanup after completion, failure, or cancellation. Deletion is not secure erasure; crashes can leave files until the next cleanup sweep. The frontend can send usage events to Google Analytics when configured; application events exclude filenames and passwords.
 
 ## Why a C core?
 
@@ -113,7 +113,7 @@ npm run dev
 ### 3. Run the frontend
 
 ```bash
-cd web/client
+cd web/frontend
 npm install
 npm run dev
 ```
@@ -131,7 +131,7 @@ Located in `veilcrypt-engine/`.
 - Custom `.veil` format with embedded original-filename metadata.
 - Automatic output naming — `secret.txt` → `secret.veil` → restores `secret.txt`.
 - Overwrite protection with an interactive `(y/n)` confirmation prompt (bypassed by the backend via unique per-request temp directories, since a hanging prompt would block a server request).
-- Chunked file I/O — files are read/written without loading unnecessarily large buffers into memory at once.
+- Whole-file processing — input and output are buffered in memory; lengths are checked before allocation.
 - No dependencies beyond OpenSSL — no database, no network calls.
 
 ### Build
@@ -159,16 +159,18 @@ LDLIBS = -lssl -lcrypto -L<path>/lib
 ### CLI Usage
 
 ```bash
-./build/veilcrypt encrypt <input_file> <password>
-./build/veilcrypt decrypt <input_file.veil> <password>
+./build/veilcrypt encrypt <input_file>                 # hidden terminal prompt
+./build/veilcrypt encrypt <input_file> --password-stdin # exact stdin bytes
+./build/veilcrypt decrypt <input_file.veil>                 # hidden terminal prompt
+./build/veilcrypt decrypt <input_file.veil> --password-stdin # exact stdin bytes
 ```
 
 ```bash
-./build/veilcrypt encrypt report.pdf "correct horse battery staple"
-# → Encrypted successfully: report.pdf -> report.veil
+./build/veilcrypt encrypt report.pdf
+# → Encrypted successfully
 
-./build/veilcrypt decrypt report.veil "correct horse battery staple"
-# → Decrypted successfully: report.veil -> report.pdf
+./build/veilcrypt decrypt report.veil
+# → Decrypted successfully
 ```
 
 ### Project Structure
@@ -221,7 +223,12 @@ Located in `web/server/`.
 PORT=5005
 VEILCRYPT_BINARY_PATH=/absolute/path/to/veilcrypt-engine/build/veilcrypt
 MAX_FILE_SIZE_MB=100
+MAX_CONCURRENT_JOBS=2
+JOB_TIMEOUT_MS=180000
+TRUST_PROXY=0
 ```
+
+`JOB_TIMEOUT_MS` bounds each admitted upload, processing operation, and download together. Expiry closes the connection, cancels active work, and releases admission after cleanup. Configure proxy request limits as well. Set `TRUST_PROXY` only after verifying the number of trusted proxy hops; the default does not trust forwarded client IP headers. Each server process must use its own private `UPLOAD_ROOT` because startup cleanup removes abandoned request directories.
 
 ### API Endpoints
 
@@ -251,6 +258,9 @@ Returns the original file (its name and extension restored from the `.veil` meta
 |---|---|
 | 400 | No file uploaded, missing/empty password, or the uploaded file isn't a valid `.veil` archive |
 | 401 | Wrong password, or a `.veil` file that's been tampered with (GCM auth tag mismatch) |
+| 413 | Upload exceeds the configured size limit |
+| 429 | Request rate limit exceeded |
+| 503 | All processing slots are occupied |
 | 500 | Unexpected server-side failure |
 
 ### Project Structure
@@ -300,7 +310,7 @@ diff test.txt decrypted_test.txt   # exit code 0 = identical
 
 ## Frontend (React)
 
-Located in `web/client/`.
+Located in `web/frontend/`.
 
 - **Stack:** React + Vite + TypeScript + Tailwind CSS + React Router
 - **No authentication** — Veilcrypt has no accounts or login; the tool is open-access.
@@ -316,7 +326,7 @@ Navbar → Hero → Features → How It Works → Use Cases → Trust/Security s
 ### Development
 
 ```bash
-cd web/client
+cd web/frontend
 npm install
 npm run dev
 ```
@@ -327,7 +337,15 @@ npm run dev
 
 - **Encryption:** AES-256-GCM — authenticated encryption, so tampering or an incorrect password causes decryption to fail rather than silently returning corrupted data.
 - **Key derivation:** PBKDF2-HMAC-SHA256, 200,000 iterations, unique random salt per file.
-- **No accounts, no server-side storage.** Uploaded files exist only inside a per-request temp directory and are deleted immediately after the response is sent.
+- **No accounts; temporary server storage.** The web server receives files and passwords. It attempts to delete per-request directories after processing, and sweeps stale directories. Use the standalone CLI to keep processing on your own machine.
 - **Password strength matters.** PBKDF2 raises the cost of brute-forcing a password but does not make a weak password safe — use a long, unique passphrase.
 - This project has not undergone a professional third-party security audit. Treat it as a learning/portfolio project and evaluate independently before relying on it for sensitive production data.
 
+
+### Compatibility and unattended use
+
+New archives retain the VLT1 layout and PBKDF2-HMAC-SHA256 at 200,000 iterations. Existing VLT2 archives remain readable. VLT1 filename metadata is not authenticated or encrypted: readers validate it and restore only a safe basename beside the input archive.
+
+Piped `--password-stdin` accepts exact bytes, including trailing newlines, up to 1,024 bytes; use a producer that does not append an unintended newline. Embedded NUL and oversized stdin passwords are rejected. With a terminal, omitting the password opens a hidden prompt. Without a terminal, omitting it fails immediately. The old positional password remains accepted but is deprecated because shell history and process listings can expose it. CLI status/error messages omit filenames.
+
+Engine tests require Python 3. Run `make -C veilcrypt-engine test` and `make -C veilcrypt-engine sanitize` from the repository root. The sanitizer target rebuilds the binary; rebuild normally before using it in the web server.

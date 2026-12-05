@@ -1,7 +1,7 @@
 import { LockIcon, ArrowRightIcon } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HomeWave } from "../../assets/assests";
+import HomeWave from "./HomeWave";
 
 export default function Hero() {
   const [fileName, setFileName] = useState("");
@@ -26,8 +26,8 @@ export default function Hero() {
         <span className="gradient-text dm-serif">Quietly</span>
       </h1>
       <p className="text-sm  text-muted-foreground max-w-xl mx-auto mb-10 leading-relaxed">
-        Encrypt any file locally with military-grade AES-256. No server storage,
-        no exposure — just a sealed file only you can open.
+        Protect files with AES-256-GCM. Use the web app for server processing,
+        or run the standalone CLI to keep files on your own machine.
       </p>
 
       {/* Quick Start Bar */}
@@ -58,7 +58,7 @@ export default function Hero() {
       </form>
 
       <p className="text-muted-foreground text-sm mt-6 ">
-        Free — No account required • Unlimited encryptions
+        Free — No account required
       </p>
 
       {/* Animated Wave */}

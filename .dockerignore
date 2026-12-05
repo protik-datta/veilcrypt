@@ -1,0 +1,15 @@
+.git
+.github
+.agents
+.codex
+.aws
+**/node_modules
+**/uploads
+**/build
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/.DS_Store
+web/frontend

@@ -28,7 +28,7 @@ export default function FileDropzone({
     const dropped = e.dataTransfer.files?.[0];
     if (dropped) {
       setFile(dropped);
-      trackEvent("file_dropped", { fileName: dropped.name });
+      trackEvent("file_dropped");
     }
   };
 
@@ -36,7 +36,7 @@ export default function FileDropzone({
     const selected = e.target.files?.[0];
     if (selected) {
       setFile(selected);
-      trackEvent("file_selected", { fileName: selected.name });
+      trackEvent("file_selected");
     }
   };
 

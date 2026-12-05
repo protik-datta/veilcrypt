@@ -11,11 +11,8 @@ export const initAnalytics = (): void => {
   ReactGA.initialize(GA_ID);
 };
 
-export const trackEvent = (
-  eventName: string,
-  params?: Record<string, string | number | boolean>,
-): void => {
+// Events carry no caller-supplied parameters: file names and passwords cannot be attached.
+export const trackEvent = (eventName: string): void => {
   if (!GA_ID) return;
-
-  ReactGA.event(eventName, params);
+  ReactGA.event(eventName);
 };

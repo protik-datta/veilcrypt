@@ -11,8 +11,11 @@ const { sweepStaleTempDirs } = require("./src/utils/tempDir");
   setInterval(async () => {
     if (sweeping) return;
     sweeping = true;
-    try { await sweepStaleTempDirs(10 * 60 * 1000); }
-    finally { sweeping = false; }
+    try {
+      await sweepStaleTempDirs(10 * 60 * 1000);
+    } finally {
+      sweeping = false;
+    }
   }, 60 * 1000).unref();
   app.listen(env.PORT, () => console.log("SERVER_READY"));
 })().catch(() => {

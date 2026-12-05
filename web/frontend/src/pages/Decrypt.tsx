@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UnlockIcon } from "lucide-react";
 import FileDropzone from "../components/app/FileDropzone";
 import PasswordField from "../components/app/PasswordField";
@@ -19,23 +19,32 @@ export default function Decrypt() {
   const [result, setResult] = useState<DecryptResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRequest.current?.abort(), []);
+  useEffect(() => {
+    const url = result?.downloadUrl;
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [result]);
+
   const handleSubmit = async () => {
     if (!file || !password) return;
+    const request = new AbortController();
+    activeRequest.current = request;
     setIsProcessing(true);
     setError(null);
     try {
-      trackEvent("decrypt_file_attempt", { fileName: file.name });
-      const { blob, filename } = await decryptFile(file, password);
+      trackEvent("decrypt_file_attempt");
+      const { blob, filename } = await decryptFile(file, password, request.signal);
+      if (request.signal.aborted) return;
       const downloadUrl = URL.createObjectURL(blob);
       setResult({ fileName: filename, downloadUrl });
-      trackEvent("decrypt_file_success", { fileName: file.name });
-    } catch {
-      trackEvent("decrypt_file_failure", { fileName: file.name });
-      setError(
-        "Couldn't unseal this file — check your password and try again.",
-      );
+      trackEvent("decrypt_file_success");
+    } catch (err) {
+      trackEvent("decrypt_file_failure");
+      if (!request.signal.aborted) setError(err instanceof Error ? err.message : "Decryption failed.");
     } finally {
-      setIsProcessing(false);
+      if (!request.signal.aborted) setIsProcessing(false);
+      if (activeRequest.current === request) activeRequest.current = null;
     }
   };
 
@@ -59,7 +68,8 @@ export default function Decrypt() {
           Decrypt a File
         </h1>
         <p className="text-sm text-muted-foreground">
-          Unseal a Veilcrypt file with the password used to encrypt it.
+          Your file and password are sent to the server for decryption.
+          Use the CLI to process files on your own machine.
         </p>
       </div>
 

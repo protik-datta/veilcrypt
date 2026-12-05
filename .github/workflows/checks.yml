@@ -1,0 +1,45 @@
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  engine-and-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/server/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y libssl-dev
+      - run: make -C veilcrypt-engine test
+      - run: make -C veilcrypt-engine sanitize
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      - run: make -C veilcrypt-engine clean && make -C veilcrypt-engine
+      - run: npm ci --include=dev --ignore-scripts
+        working-directory: web/server
+      - run: npm test
+        working-directory: web/server
+      - run: npm audit --omit=dev
+        working-directory: web/server
+      - run: docker build -f web/server/dockerfile -t veilcrypt-check .
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - run: npm ci --include=dev
+        working-directory: web/frontend
+      - run: npm test && npm run lint && npm run build
+        working-directory: web/frontend
+      - run: npm audit --omit=dev
+        working-directory: web/frontend

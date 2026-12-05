@@ -15,9 +15,9 @@ export default function TrustSection() {
             <span className="gradient-text dm-serif">design</span>
           </h2>
           <p className="text-sm text-muted-foreground leading-relaxed max-w-lg">
-            Veilcrypt isn't asking you to trust a company — it's built so
-            there's nothing to trust. No accounts, no servers holding your
-            files, no vendor lock-in on your own data.
+            The web app requires trusting the server with your file and password.
+            Use the standalone CLI for local processing. The project has not
+            undergone an independent security audit.
           </p>
         </div>
 

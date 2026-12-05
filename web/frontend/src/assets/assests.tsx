@@ -46,54 +46,6 @@ export interface TrustPointItem {
   desc: string;
 }
 
-export const HomeWave = () => (
-  <svg
-    className="w-full h-[15vh] min-h-[60px] max-h-[120px]"
-    xmlns="http://www.w3.org/2000/svg"
-    xmlnsXlink="http://www.w3.org/1999/xlink"
-    viewBox="0 24 150 28"
-    preserveAspectRatio="none"
-    shapeRendering="auto"
-  >
-    <defs>
-      <path
-        id="gentle-wave"
-        d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18 v44h-352z"
-      />
-    </defs>
-    <g className="parallax">
-      <use
-        xlinkHref="#gentle-wave"
-        x="48"
-        y="0"
-        fill="var(--accent)"
-        opacity="0.05"
-      />
-      <use
-        xlinkHref="#gentle-wave"
-        x="48"
-        y="3"
-        fill="var(--accent)"
-        opacity="0.1"
-      />
-      <use
-        xlinkHref="#gentle-wave"
-        x="48"
-        y="5"
-        fill="var(--accent)"
-        opacity="0.15"
-      />
-      <use
-        xlinkHref="#gentle-wave"
-        x="48"
-        y="7"
-        fill="var(--accent)"
-        opacity="0.2"
-      />
-    </g>
-  </svg>
-);
-
 export const homefooterLinks: FooterLinkSection[] = [
   {
     title: "Product",
@@ -121,13 +73,13 @@ export const homeFeaturesData: FeatureItem[] = [
   },
   {
     icon: <ZapIcon size={28} />,
-    title: "Fast & Local",
-    desc: "Chunked file processing handles large files smoothly, without loading everything into memory.",
+    title: "Local CLI",
+    desc: "Run the standalone engine on your own machine. Files are buffered in memory during processing.",
   },
   {
     icon: <EyeOffIcon size={28} />,
-    title: "No Server Storage",
-    desc: "Files are processed and discarded immediately. Nothing lingers, nothing is logged.",
+    title: "Temporary File Storage",
+    desc: "The web server uses private temporary directories and attempts cleanup after each request.",
   },
   {
     icon: <ShieldIcon size={28} />,
@@ -157,13 +109,13 @@ export const homeHowItWorksData: HowItWorksItem[] = [
     num: "02",
     icon: <KeyRoundIcon size={24} />,
     title: "Set Your Key",
-    desc: "Choose a password only you know. It's derived into your encryption key, never stored.",
+    desc: "The web app sends your password to the server, where PBKDF2 derives the encryption key.",
   },
   {
     num: "03",
     icon: <DownloadIcon size={24} />,
     title: "Get Your Sealed File",
-    desc: "The C engine encrypts locally and hands you back a file only your key can open.",
+    desc: "The server runs the C engine and returns your encrypted file as a download.",
   },
 ];
 
@@ -188,8 +140,8 @@ export const homeUseCasesData: UseCaseItem[] = [
 export const homeTrustPointsData: TrustPointItem[] = [
   {
     icon: <ServerCrashIcon size={22} />,
-    title: "Zero-Knowledge by Design",
-    desc: "Your password never leaves your machine and is never transmitted or stored anywhere. Veilcrypt can't decrypt your files — only you can.",
+    title: "Know Where Processing Happens",
+    desc: "The web server receives your file and password. The standalone CLI keeps processing on your own machine.",
   },
   {
     icon: <GitBranchIcon size={22} />,
@@ -198,7 +150,7 @@ export const homeTrustPointsData: TrustPointItem[] = [
   },
   {
     icon: <AlertTriangleIcon size={22} />,
-    title: "No Server Storage",
-    desc: "Files are processed and immediately discarded. There's no database of uploads, no logs of what you've encrypted.",
+    title: "Temporary Storage and Cleanup",
+    desc: "Uploads and results use private filesystem directories. Cleanup is attempted after requests; deletion does not guarantee secure erasure.",
   },
 ];

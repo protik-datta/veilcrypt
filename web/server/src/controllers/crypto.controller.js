@@ -33,7 +33,9 @@ const run = (operation) => async (req, res) => {
   const outputPath = await operation(file.filename, password, req.tempDir, req.job);
   if (res.destroyed || req.job.signal.aborted) return;
   res.set("Cache-Control", "private, no-store");
-  res.download(outputPath, path.basename(outputPath), (err) => {
+  // The service returns one verified regular file from this request's directory.
+  // Dotfiles such as .env are valid outputs, not paths into the application.
+  res.download(outputPath, path.basename(outputPath), { dotfiles: "allow" }, (err) => {
     if (!err || res.destroyed) return;
     if (res.headersSent) return res.destroy();
     res.status(500).json({ error: "Could not send processed file" });
